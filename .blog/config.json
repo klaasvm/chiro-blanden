@@ -1,0 +1,14 @@
+{
+ "format": "eyn-blog-config/1",
+ "title": "nieuws",
+ "desc": "",
+ "rss": false,
+ "cats": true,
+ "tags": false,
+ "read": false,
+ "author": false,
+ "share": false,
+ "schedule": true,
+ "remember": 7,
+ "tz": "Europe/Brussels"
+}

@@ -1,0 +1,32 @@
+{
+ "format": "eyn-blog-post/1",
+ "slug": "3-de-keer-beste-keer",
+ "title": "3 de keer beste keer",
+ "date": "2026-12-04T19:49:00.000Z",
+ "tz": "Europe/Brussels",
+ "updated": "2026-12-04T20:44:32.185Z",
+ "draft": false,
+ "cats": [],
+ "tags": [],
+ "author": "Jos Boit",
+ "cover": "nieuws/img/3-de-keer-beste-keer/cover-02.webp",
+ "gallery": [
+  {
+   "src": "nieuws/img/3-de-keer-beste-keer/gallery-01.webp"
+  },
+  {
+   "src": "nieuws/img/3-de-keer-beste-keer/gallery-02.webp"
+  }
+ ],
+ "excerpt": "",
+ "html": "Kijk de nieuwe jambo en een paar fotokes&nbsp;Kijk de nieuwe jambo en een paar fotokes&nbsp;Kijk de nieuwe jambo en een paar fotokes&nbsp;Kijk de nieuwe jambo en een paar fotokesKijk de nieuwe jambo en een paar fotokesKijk de nieuwe jambo en een paar fotokes&nbsp;Kijk de nieuwe jambo en een paar fotokes&nbsp;Kijk de nieuwe jambo en een paar fotokes&nbsp;Kijk de nieuwe jambo en een paar fotokesKijk de nieuwe jambo en een paar fotokes&nbsp;Kijk de nieuwe jambo en een paar fotokes",
+ "by": "51e943c1e9363f4aebcdf670",
+ "blocks": [
+  {
+   "src": "fotos.html#s-t337zrw",
+   "html": "<section id=\"s-t337zrw\" class=\"s s-flipbook v-center bg-default pad-s al-c stg\">\n        <div class=\"wrap\" data-anim=\"fade-up\">\n          <div class=\"s-head\">\n            <h2 class=\"t2\">Jamboo's 26-27</h2>\n          </div>\n          <figure class=\"fbk-w\">\n            <div class=\"fbk\" style=\"height:600px\">\n              <iframe data-eyn-src=\"https://raw.githubusercontent.com/klaasvm/chiro-blanden/6477727043c15f4a082af1129ce10816a6f42ef3/flipbooks/jamboo-oktober-26.html\" title=\"jamboo oktober 26\" sandbox=\"allow-scripts allow-popups allow-popups-to-escape-sandbox\" allow=\"fullscreen\" allowfullscreen=\"\"></iframe>\n            </div>\n          </figure>\n        </div>\n      </section>",
+   "look": "auto",
+   "title": ""
+  }
+ ]
+}
