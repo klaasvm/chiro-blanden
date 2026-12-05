@@ -7,7 +7,7 @@
  "tags": false,
  "read": false,
  "author": false,
- "share": false,
+ "share": true,
  "schedule": true,
  "remember": 7,
  "tz": "Europe/Brussels"
