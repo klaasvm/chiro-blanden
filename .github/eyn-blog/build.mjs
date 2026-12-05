@@ -1,4 +1,4 @@
-// eyn-blog-build 13
+// eyn-blog-build 14
 // Blog builder for a site made with Website Maker on everythingyouneed.dev.
 // Reads posts/*.json, .blog/config.json, .blog/site.json and .blog/template.html, and writes the post pages,
 // posts.json, feed.xml and the post lists inside the pages of the site. With a blog page chosen in Website Maker
@@ -87,10 +87,17 @@ const fmt = (d, tz) => { try { return new Intl.DateTimeFormat(lang, { dateStyle:
 const blogTitle = cfg.title || L.blog;
 // Een pagina in de map van de blog: de site zelf als sjabloon, met <base href="../"> zodat alle links vanaf de hoofdmap werken.
 // src: een andere pagina als basis (bv. de blogpagina zelf voor de pagina's per categorie); standaard het sjabloon.
-function page({ title, desc, file, image, body, ld, type = 'website', src }) {
+// Afbeelding van de site zelf (og:image in het sjabloon): terugval als een bericht geen eigen foto heeft.
+const siteImage = (tpl.match(/<meta property="og:image" content="([^"]*)"/) || [])[1] || '';
+const unesc = (s) => String(s).replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+// Eerste foto in de tekst van een bericht (geen data:-URL's: die tonen sociale netwerken niet).
+const firstImg = (h) => { const m = String(h || '').match(/<img[^>]+src="(?!data:)([^"]+)"/i); return m ? unesc(m[1]) : ''; };
+function page({ title, desc, file, image, body, ld, type = 'website', src, meta = [] }) {
   const url = base ? base + '/' + file : '';
+  image = image || unesc(siteImage);
+  const tw = (k, v) => v && '<meta name="twitter:' + k + '" content="' + esc(v) + '">';
   let h = (src ?? tpl).replace(/<title>[\s\S]*?<\/title>/, () => '<title>' + esc(title) + '</title>')
-    .replace(/\n?[ \t]*<meta (?:name="description"|property="og:[^"]+"|name="twitter:card")[^>]*>/g, '')
+    .replace(/\n?[ \t]*<meta (?:name="description"|property="(?:og|article):[^"]+"|name="twitter:[^"]+")[^>]*>/g, '')
     .replace(/\n?[ \t]*<link rel="canonical"[^>]*>/g, '');
   const head = [
     '<base href="../">',
@@ -100,8 +107,13 @@ function page({ title, desc, file, image, body, ld, type = 'website', src }) {
     '<meta property="og:title" content="' + esc(title) + '">',
     desc && '<meta property="og:description" content="' + esc(desc) + '">',
     url && '<meta property="og:url" content="' + esc(url) + '">',
+    site.name && '<meta property="og:site_name" content="' + esc(site.name) + '">',
+    '<meta property="og:locale" content="' + esc(String(lang).replace('-', '_')) + '">',
     image && '<meta property="og:image" content="' + esc(abs(image)) + '">',
+    image && '<meta property="og:image:alt" content="' + esc(title) + '">',
+    ...meta,
     '<meta name="twitter:card" content="' + (image ? 'summary_large_image' : 'summary') + '">',
+    tw('title', title), tw('description', desc), image && tw('image', abs(image)),
     cfg.rss && '<link rel="alternate" type="application/rss+xml" title="' + esc(blogTitle) + '" href="feed.xml">',
     ld && '<script type="application/ld+json">' + JSON.stringify(ld).replace(/</g, '\\u003c') + '<\/script>'
   ].filter(Boolean).join('\n');
@@ -230,7 +242,12 @@ posts.forEach((p, i) => {
     + '<p><a href="' + HOME + '">← ' + esc(L.back) + '</a></p>'
     + '</footer></div></article>' + (cfg.share ? SHARE : '');
   const ld = { '@context': 'https://schema.org', '@type': 'BlogPosting', headline: p.title, datePublished: p.date, dateModified: p.updated || p.date, ...(p.author ? { author: { '@type': 'Person', name: p.author } } : {}), ...(p.cover ? { image: abs(p.cover) } : {}), ...(base ? { mainEntityOfPage: base + '/' + p.url } : {}), description: p.excerpt };
-  write(p.url, page({ title: p.title + ' | ' + (site.name || blogTitle), desc: p.excerpt, file: p.url, image: p.cover, body, ld, type: 'article' }));
+  // Wat sociale netwerken tonen bij delen: omslagfoto, anders de eerste foto uit de tekst of galerij, anders die van de site.
+  const shareImg = p.cover || firstImg(p.html) || gallery[0]?.src || '';
+  if (shareImg && !ld.image) ld.image = abs(shareImg);
+  const am = (k, v) => v && '<meta property="article:' + k + '" content="' + esc(v) + '">';
+  const meta = [am('published_time', p.date), am('modified_time', p.updated || p.date), cfg.author && am('author', p.author), am('section', cats[0]), ...(cfg.tags ? p.tags.map((t) => am('tag', t)) : [])];
+  write(p.url, page({ title: p.title + ' | ' + (site.name || blogTitle), desc: p.excerpt, file: p.url, image: shareImg, body, ld, type: 'article', meta }));
   files.add(p.url);
 });
 
