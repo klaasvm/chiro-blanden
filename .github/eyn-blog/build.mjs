@@ -1,4 +1,4 @@
-// eyn-blog-build 14
+// eyn-blog-build 15
 // Blog builder for a site made with Website Maker on everythingyouneed.dev.
 // Reads posts/*.json, .blog/config.json, .blog/site.json and .blog/template.html, and writes the post pages,
 // posts.json, feed.xml and the post lists inside the pages of the site. With a blog page chosen in Website Maker
@@ -33,7 +33,7 @@ const plain = (h) => String(h || '').replace(/<\/(p|h\d|li|div|blockquote|figcap
 
 const cfg = Object.assign({ title: '', desc: '', rss: true, cats: true, tags: true, read: true, author: true, share: true, schedule: true }, json('.blog/config.json', {}));
 const site = json('.blog/site.json', {});
-const L = Object.assign({ blog: 'Blog', all: 'All posts', none: 'No posts yet.', read: '{n} min read', by: 'By', newer: 'Newer', older: 'Older', share: 'Share', cats: 'Categories', tags: 'Tags', rss: 'RSS feed', back: 'Back to the blog', copy: 'Copy link', copied: 'Link copied' }, site.labels || {});
+const L = Object.assign({ blog: 'Blog', all: 'All posts', none: 'No posts yet.', read: '{n} min read', by: 'By', newer: 'Newer', older: 'Older', share: 'Share', cats: 'Categories', tags: 'Tags', rss: 'RSS feed', back: 'Back to the blog', copy: 'Copy link', copied: 'Link copied', mail: 'E-mail', ig_btn: 'Instagram story', ig_note: 'Link copied. Share the photo to your Instagram story and paste the link with the Link sticker. On a computer: open Instagram on your phone.' }, site.labels || {});
 const lang = site.lang || 'en';
 const [owner, repo] = String(process.env.GITHUB_REPOSITORY || '/').split('/');
 const guess = owner ? (repo.toLowerCase() === owner.toLowerCase() + '.github.io' ? 'https://' + repo : 'https://' + owner + '.github.io/' + repo) : '';
@@ -131,7 +131,15 @@ function blocksHtml(p) {
   if (!list.length) return '';
   return '<style>' + BLOCK_CSS + '</style><div class="bl-blocks">' + list.map((b) => '<div class="bl-embed bl-embed--' + (LOOKS.includes(b.look) ? b.look : 'auto') + '">' + (b.title ? '<h2 class="bl-embed-t">' + esc(b.title) + '</h2>' : '') + safeBlock(b.html) + '</div>').join('') + '</div>';
 }
-const SHARE = '<script>document.querySelectorAll("[data-share]").forEach(function(a){var u=encodeURIComponent(location.href.split("#")[0]),t=encodeURIComponent(document.title);a.href={x:"https://x.com/intent/post?url="+u+"&text="+t,facebook:"https://www.facebook.com/sharer/sharer.php?u="+u,linkedin:"https://www.linkedin.com/sharing/share-offsite/?url="+u,whatsapp:"https://wa.me/?text="+t+"%20"+u,mail:"mailto:?subject="+t+"&body="+u}[a.dataset.share]||"#";});<\/script>';
+// Deelknoppen: welke en in welke volgorde kies je in de blog-editor (config.json: shareOn). Gelijk houden met SHARE_KEYS daar.
+const SHARE_NAMES = { x: 'X', facebook: 'Facebook', linkedin: 'LinkedIn', whatsapp: 'WhatsApp', telegram: 'Telegram', threads: 'Threads', bluesky: 'Bluesky', reddit: 'Reddit', mail: 'E-mail', instagram: 'Instagram', copy: '' };
+const shareOn = (Array.isArray(cfg.shareOn) ? cfg.shareOn : ['x', 'facebook', 'linkedin', 'whatsapp', 'mail', 'copy']).filter((k) => k in SHARE_NAMES);
+const SHARE = '<script>document.querySelectorAll("[data-share]").forEach(function(a){var u=encodeURIComponent(location.href.split("#")[0]),t=encodeURIComponent(document.title),tu=t+"%20"+u;a.href={x:"https://x.com/intent/post?url="+u+"&text="+t,facebook:"https://www.facebook.com/sharer/sharer.php?u="+u,linkedin:"https://www.linkedin.com/sharing/share-offsite/?url="+u,whatsapp:"https://wa.me/?text="+tu,telegram:"https://t.me/share/url?url="+u+"&text="+t,threads:"https://www.threads.net/intent/post?text="+tu,bluesky:"https://bsky.app/intent/compose?text="+tu,reddit:"https://www.reddit.com/submit?url="+u+"&title="+t,mail:"mailto:?subject="+t+"&body="+u}[a.dataset.share]||"#";});'
+  // Instagram heeft geen deellink. Op een gsm opent de deelknop van het toestel met de foto van het bericht (kies daar Instagram-story),
+  // en de link staat op het klembord voor de sticker Link. De foto halen we vooraf op: na een await mag de browser niet meer delen.
+  + '(function(){var b=document.querySelector("[data-ig]");if(!b)return;var note=document.querySelector(".bl-ig-note"),file=null,m=document.querySelector("meta[property=\\"og:image\\"]");'
+  + 'if(m&&navigator.canShare&&window.fetch)fetch(m.content).then(function(r){return r.ok?r.blob():null}).then(function(x){if(!x||!/^image\\//.test(x.type))return;var f=new File([x],"story."+(x.type.split("/")[1]||"jpg").replace("jpeg","jpg"),{type:x.type});if(navigator.canShare({files:[f]}))file=f;}).catch(function(){});'
+  + 'b.onclick=function(){try{navigator.clipboard.writeText(location.href.split("#")[0])}catch(e){}if(note)note.hidden=false;if(file)navigator.share({files:[file]}).catch(function(){});};})();<\/script>';
 
 // Schrijvers: alleen het pad van de foto staat leesbaar in .blog/users/<id>.json (de rest is versleuteld); een bericht verwijst met by naar dat id.
 const writers = Object.fromEntries((fs.existsSync('.blog/users') ? fs.readdirSync('.blog/users') : []).filter((f) => f.endsWith('.json')).map((f) => { const u = json('.blog/users/' + f, {}); return [f.slice(0, -5), { name: u.name || '', avatar: typeof u.avatar === 'string' && /^[a-z0-9-]+\/img\/_writers\/[a-z0-9._-]+\.webp$/.test(u.avatar) ? u.avatar : '' }]; }));
@@ -236,7 +244,11 @@ posts.forEach((p, i) => {
     + (gallery.length ? '<div class="bl-gallery">' + gallery.map((g, k) => '<a href="' + VIEW + '#' + p.slug + '/' + (k + 1) + '" target="_blank" rel="noopener"><img src="' + esc(g.src) + '" alt="' + esc(g.alt || '') + '" loading="lazy" decoding="async"></a>').join('') + '</div>' + PHOTO_JS : '')
     + '<footer class="bl-foot">'
     + (cfg.tags && p.tags.length ? '<div class="bl-tags"><span class="bl-label">' + esc(L.tags) + '</span>' + chips(p.tags, 'tag') + '</div>' : '')
-    + (cfg.share ? '<div class="bl-share"><span class="bl-label">' + esc(L.share) + '</span>' + [['x', 'X'], ['facebook', 'Facebook'], ['linkedin', 'LinkedIn'], ['whatsapp', 'WhatsApp'], ['mail', 'E-mail']].map(([k, n]) => '<a class="bl-chip" data-share="' + k + '" href="#" target="_blank" rel="noopener">' + n + '</a>').join('') + '<button class="bl-chip" type="button" onclick="var b=this;navigator.clipboard&&navigator.clipboard.writeText(location.href.split(\'#\')[0]).then(function(){b.textContent=' + esc(JSON.stringify(L.copied)) + '})">' + esc(L.copy) + '</button></div>' : '')
+    + (cfg.share && shareOn.length ? '<div class="bl-share"><span class="bl-label">' + esc(L.share) + '</span>' + shareOn.map((k) => k === 'copy'
+      ? '<button class="bl-chip" type="button" onclick="var b=this;navigator.clipboard&&navigator.clipboard.writeText(location.href.split(\'#\')[0]).then(function(){b.textContent=' + esc(JSON.stringify(L.copied)) + '})">' + esc(L.copy) + '</button>'
+      : k === 'instagram' ? '<button class="bl-chip" type="button" data-ig>' + esc(L.ig_btn) + '</button>'
+      : '<a class="bl-chip" data-share="' + k + '" href="#" target="_blank" rel="noopener">' + esc(k === 'mail' ? L.mail : SHARE_NAMES[k]) + '</a>').join('')
+      + (shareOn.includes('instagram') ? '<p class="bl-ig-note" hidden style="flex-basis:100%;margin:.3rem 0 0;font-size:.9em;opacity:.8">' + esc(L.ig_note) + '</p>' : '') + '</div>' : '')
     + (cfg.author && p.author ? '<div class="bl-author">' + (avatar ? '<img src="' + esc(avatar) + '" alt="" width="96" height="96" loading="lazy">' : '<span aria-hidden="true">' + initials(p.author) + '</span>') + '<div><small>' + esc(L.by) + '</small><b>' + esc(p.author) + '</b></div></div>' : '')
     + (newer || older ? '<nav class="bl-pager">' + (newer ? '<a class="prev" href="' + newer.url + '"><small>' + esc(L.newer) + '</small>' + esc(newer.title) + '</a>' : '') + (older ? '<a class="next" href="' + older.url + '"><small>' + esc(L.older) + '</small>' + esc(older.title) + '</a>' : '') + '</nav>' : '')
     + '<p><a href="' + HOME + '">← ' + esc(L.back) + '</a></p>'
