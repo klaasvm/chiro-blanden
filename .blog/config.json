@@ -10,5 +10,12 @@
  "share": true,
  "schedule": true,
  "remember": 7,
- "tz": "Europe/Brussels"
+ "tz": "Europe/Brussels",
+ "shareOn": [
+  "facebook",
+  "whatsapp",
+  "instagram",
+  "mail",
+  "copy"
+ ]
 }
