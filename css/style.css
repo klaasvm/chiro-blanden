@@ -493,23 +493,6 @@ html.srch-on{overflow:hidden}
 @media(max-width:620px){.bl-pager{grid-template-columns:1fr}.bl-pager .next{grid-column:auto;text-align:left}}
 /* eigen secties */
 .map-embed{border-radius:var(--r);overflow:hidden;box-shadow:var(--sh);margin:0 0 var(--space)}.map-embed iframe{display:block;width:100%;height:380px;border:0}
-.ca{max-width:44rem;margin:0 auto;padding:clamp(.75rem,2vw,1.25rem) 0 clamp(2rem,6vw,4rem)}
-.ca-title{font-family:var(--font-h);font-weight:var(--fw-h);text-align:center;margin:0 0 1rem}
-.ca-month{font-family:var(--font-h);font-size:1.05rem;text-transform:capitalize;color:var(--s-muted);margin:1.75rem 0 .6rem}
-.ca-month:first-child{margin-top:0}
-.ca-item{display:flex;gap:1rem;align-items:center;padding:.8rem 1rem;margin-bottom:.5rem;border:1px solid var(--s-line);border-left:4px solid var(--s-accent,var(--c-primary));border-radius:var(--r);background:var(--s-card)}
-.ca-date{flex:none;width:3rem;text-align:center;line-height:1.1}
-.ca-date small{display:block;font-size:.75rem;text-transform:uppercase;color:var(--s-muted)}
-.ca-date b{font-family:var(--font-h);font-size:1.6rem;font-variant-numeric:tabular-nums}
-.ca-body{display:flex;flex-wrap:wrap;align-items:center;gap:.35rem .5rem;min-width:0}
-.ca-body strong{width:100%;font-size:1.05rem}
-.ca-sub{font-size:.85rem;color:var(--s-muted);width:100%}
-.ca-tag{font-size:.8rem;padding:.15rem .55rem;border-radius:999px;border:1px solid var(--s-line)}
-.ca-geen{opacity:.6;border-left-color:var(--s-line)}
-.ca-geen strong{text-decoration:line-through;text-decoration-thickness:1px}
-.ca-kamp{border-left-color:#2e9e5b}
-.ca-feest{border-left-color:#e0a020}
-.ca-msg{text-align:center;color:var(--s-muted)}
 /* eigen CSS */
 .rich ul{padding-left:1.2em}.rich li{margin:.2em 0}
 /* Galerij als uitklapbaar tabje: de titel is zichtbaar, de foto's verschijnen na een klik */
