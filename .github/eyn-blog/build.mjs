@@ -1,4 +1,4 @@
-// eyn-blog-build 15
+// eyn-blog-build 16
 // Blog builder for a site made with Website Maker on everythingyouneed.dev.
 // Reads posts/*.json, .blog/config.json, .blog/site.json and .blog/template.html, and writes the post pages,
 // posts.json, feed.xml and the post lists inside the pages of the site. With a blog page chosen in Website Maker
@@ -405,7 +405,8 @@ if (base && fs.existsSync('sitemap.xml')) {
 const index = JSON.stringify({ format: 'eyn-blog-index/1', posts: posts.map(({ slug, title, date, tz, url, cover, excerpt, cats, tags, read: r, author }) => ({ slug, title, date, tz, url, cover, excerpt, cats, tags, read: r, author })) }, null, 1) + '\n';
 write(DIR + '/posts.json', index);
 // Zoekindex voor de zoekfunctie in de header: titel, categorieën, tags, schrijver en de tekst van elk bericht.
-const search = JSON.stringify({ format: 'eyn-blog-search/1', posts: posts.map((p) => ({ t: p.title, u: p.url, d: p.date, x: [p.cats.join(', '), p.tags.map((t) => '#' + t).join(' '), p.author, plain(p.html)].filter(Boolean).join(' · ').slice(0, 6000) })) }) + '\n';
+// Wat in de instellingen uit staat (categorieën, tags, schrijver), staat ook niet in de zoekresultaten.
+const search = JSON.stringify({ format: 'eyn-blog-search/1', posts: posts.map((p) => ({ t: p.title, u: p.url, d: p.date, x: [cfg.cats ? p.cats.join(', ') : '', cfg.tags ? p.tags.map((t) => '#' + t).join(' ') : '', cfg.author ? p.author : '', plain(p.html)].filter(Boolean).join(' · ').slice(0, 6000) })) }) + '\n';
 write(DIR + '/search.json', search);
 if (!OUT) write('.blog/posts.json', index);
 if (OUT) for (const f of ['.blog', 'posts']) fs.rmSync(f, { recursive: true, force: true });
