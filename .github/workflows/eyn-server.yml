@@ -1,0 +1,285 @@
+# Publishes the site to your own server (VM) with a self-hosted GitHub Actions runner.
+# Made by Website Maker on everythingyouneed.dev. Change the settings there (Publish > Own server):
+# Website Maker writes this file again, so changes you make here by hand are overwritten.
+name: Own server
+on:
+  push:
+    # Every change, also blog posts. Writers and invites do not change the site.
+    paths-ignore:
+      - '.blog/users/**'
+      - '.blog/invites/**'
+  schedule:
+    # Every day, so scheduled posts appear on their date.
+    - cron: '23 5 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+# One deploy at a time: a newer one waits until the one that is busy has finished.
+concurrency:
+  group: eyn-server
+  cancel-in-progress: false
+jobs:
+  deploy:
+    # Only the default branch (a push to another branch does not publish anything).
+    if: github.event_name != 'push' || github.ref_name == github.event.repository.default_branch
+    runs-on: [self-hosted, 'eyn-chiro-blanden']
+    timeout-minutes: 15
+    env:
+      EYN_ID: "eyn-chiro-blanden"
+      EYN_DIR: "~/websites/chiro-blanden"
+      EYN_COPY: "mirror"
+      EYN_BACKUPS: "3"
+      EYN_SERVER: "python"
+      EYN_HOST: "0.0.0.0"
+      EYN_PORT: "1234"
+      EYN_LISTING: "false"
+      EYN_RESTART: "false"
+      EYN_BOOT: "true"
+      EYN_CUSTOM: ""
+      EYN_AFTER: ""
+      EYN_CHECK: "true"
+      EYN_CHECK_PATH: "/"
+      EYN_URL: ""
+      EYN_CF: "false"
+    steps:
+      # Skip .webdesign/ (Website Maker's encrypted copy of the project): the server does not need it.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          filter: blob:none
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/.webdesign/
+      - name: Install Node.js (for the blog)
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Build the site
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf _site
+          if [ -f .github/eyn-blog/build.mjs ] && command -v node >/dev/null 2>&1; then
+            echo "Building the site and the blog with Node $(node --version)"
+            SITE_URL="$EYN_URL" node .github/eyn-blog/build.mjs --out _site
+          else
+            if [ -f .github/eyn-blog/build.mjs ]; then
+              echo "::warning::Node.js was not found on the server, so the blog is not built here: new posts can be missing. Install Node.js 18 or newer, or turn on 'Install Node.js' in Website Maker."
+            fi
+            mkdir _site
+            for f in * .[!.]*; do
+              case "$f" in .git|.github|.webdesign|_site|'*'|'.[!.]*') continue ;; esac
+              cp -a "$f" _site/
+            done
+          fi
+          echo "$(find _site -type f | wc -l | tr -d ' ') files ready"
+
+      - name: Copy the site to the server folder
+        shell: bash
+        run: |
+          set -euo pipefail
+          DIR="${EYN_DIR/#\~/$HOME}"
+          DIR="${DIR%/}"
+          STATE="$HOME/.eyn-server/$EYN_ID"
+          mkdir -p "$STATE"
+          case "$DIR" in
+            ""|/|"$HOME"|/bin|/boot|/dev|/etc|/lib|/lib64|/opt|/proc|/root|/run|/sbin|/srv|/sys|/tmp|/usr|/var|/var/www|/home)
+              echo "::error::Refusing to publish to '$DIR'. Choose a folder of its own in Website Maker."
+              exit 1 ;;
+          esac
+          mkdir -p "$DIR"
+          # "Mirror" deletes what is no longer in the site: only in a folder that is empty or that this workflow filled before.
+          if [ "$EYN_COPY" = "mirror" ] && [ -n "$(ls -A "$DIR")" ] && [ "$(cat "$STATE/folder" 2>/dev/null || true)" != "$DIR" ]; then
+            echo "::error::'$DIR' is not empty and was not filled by Website Maker. Empty it, choose another folder, or set Files to 'Only add and overwrite'."
+            exit 1
+          fi
+          if [ "$EYN_BACKUPS" -gt 0 ] && [ -n "$(ls -A "$DIR")" ]; then
+            BACKUP="$STATE/backups/$(date +%Y%m%d-%H%M%S)"
+            mkdir -p "$BACKUP"
+            cp -a "$DIR/." "$BACKUP/"
+            echo "Previous version saved in $BACKUP"
+            ls -1dt "$STATE"/backups/* | tail -n +$((EYN_BACKUPS + 1)) | while IFS= read -r old; do rm -rf -- "$old"; done
+          fi
+          if command -v rsync >/dev/null 2>&1; then
+            if [ "$EYN_COPY" = "mirror" ]; then rsync -a --delete _site/ "$DIR/"; else rsync -a _site/ "$DIR/"; fi
+          else
+            if [ "$EYN_COPY" = "mirror" ]; then find "$DIR" -mindepth 1 -delete; fi
+            cp -a _site/. "$DIR/"
+          fi
+          echo "$DIR" > "$STATE/folder"
+          echo "Site copied to $DIR"
+
+      - name: Start the web server
+        shell: bash
+        run: |
+          set -euo pipefail
+          DIR="${EYN_DIR/#\~/$HOME}"
+          DIR="${DIR%/}"
+          STATE="$HOME/.eyn-server/$EYN_ID"
+          LOG="$STATE/server.log"
+          PIDF="$STATE/server.pid"
+          TAG="# eyn-server:$EYN_ID"
+          running() { [ -f "$PIDF" ] && kill -0 "$(cat "$PIDF")" 2>/dev/null; }
+          listening() { (exec 3<>"/dev/tcp/127.0.0.1/$EYN_PORT") 2>/dev/null; }
+          stop_server() {
+            if running; then
+              PID=$(cat "$PIDF")
+              echo "Stopping the server (process $PID)"
+              kill "$PID" 2>/dev/null || true
+              for i in $(seq 1 10); do running || break; sleep 1; done
+              if running; then kill -9 "$PID" 2>/dev/null || true; sleep 1; fi
+            fi
+            rm -f "$PIDF"
+          }
+          cron_without_tag() { crontab -l 2>/dev/null | grep -vF "$TAG" || true; }
+
+          if [ "$EYN_SERVER" = "none" ]; then
+            stop_server
+            if command -v crontab >/dev/null 2>&1 && crontab -l 2>/dev/null | grep -qF "$TAG"; then cron_without_tag | crontab -; fi
+            echo "No web server: your own web server (nginx, Apache, ...) serves $DIR."
+            exit 0
+          fi
+
+          # The built-in server: Python's http.server without folder listings, with 404.html, and /page for page.html like GitHub Pages.
+          cat > "$STATE/server.py" <<'PY'
+          import os, socketserver, sys
+          import http.server as hs
+
+          host, port, root, listing = sys.argv[1], int(sys.argv[2]), sys.argv[3], sys.argv[4] == "true"
+
+          class Handler(hs.SimpleHTTPRequestHandler):
+              def translate_path(self, path):
+                  full = super().translate_path(path)
+                  if not os.path.exists(full) and os.path.isfile(full.rstrip("/") + ".html"):
+                      return full.rstrip("/") + ".html"
+                  return full
+
+              def list_directory(self, path):
+                  if listing:
+                      return super().list_directory(path)
+                  self.send_error(404)
+                  return None
+
+              def send_error(self, code, message=None, explain=None):
+                  page = os.path.join(root, "404.html")
+                  if code == 404 and os.path.isfile(page):
+                      with open(page, "rb") as fh:
+                          body = fh.read()
+                      self.send_response(404)
+                      self.send_header("Content-Type", "text/html; charset=utf-8")
+                      self.send_header("Content-Length", str(len(body)))
+                      self.end_headers()
+                      if self.command != "HEAD":
+                          self.wfile.write(body)
+                      return
+                  super().send_error(code, message, explain)
+
+          class Server(socketserver.ThreadingMixIn, hs.HTTPServer):
+              daemon_threads = True
+              allow_reuse_address = True
+
+          os.chdir(root)
+          print("Serving %s on %s:%d" % (root, host, port), flush=True)
+          Server((host, port), Handler).serve_forever()
+          PY
+
+          need() { command -v "$1" >/dev/null 2>&1 || { echo "::error::'$1' was not found on the server. Install it, or choose another web server in Website Maker."; exit 1; }; }
+          case "$EYN_SERVER" in
+            python) need python3; CMD="exec python3 -u $(printf %q "$STATE/server.py") $(printf %q "$EYN_HOST") $EYN_PORT $(printf %q "$DIR") $EYN_LISTING" ;;
+            caddy) need caddy; CMD="exec caddy file-server --root $(printf %q "$DIR") --listen $(printf %q "$EYN_HOST:$EYN_PORT")"; [ "$EYN_LISTING" = "true" ] && CMD="$CMD --browse" ;;
+            php) need php; CMD="exec php -S $(printf %q "$EYN_HOST:$EYN_PORT") -t $(printf %q "$DIR")" ;;
+            custom)
+              [ -n "$EYN_CUSTOM" ] || { echo "::error::Fill in your own start command in Website Maker."; exit 1; }
+              CMD="$EYN_CUSTOM"; CMD="${CMD//\{dir\}/$(printf %q "$DIR")}"; CMD="${CMD//\{port\}/$EYN_PORT}"; CMD="${CMD//\{host\}/$EYN_HOST}" ;;
+            *) echo "::error::Unknown web server '$EYN_SERVER'."; exit 1 ;;
+          esac
+
+          # start.sh starts the server on its own, apart from the runner. Cron uses it after a reboot.
+          {
+            echo '#!/usr/bin/env bash'
+            echo "# Starts the web server of $EYN_ID (written by the Own server workflow of Website Maker)."
+            echo "cd $(printf %q "$DIR") || exit 1"
+            echo 'export RUNNER_TRACKING_ID='
+            echo 'if command -v setsid >/dev/null 2>&1; then RUN=setsid; else RUN=; fi'
+            echo "\$RUN nohup bash -c $(printf %q "$CMD") >> $(printf %q "$LOG") 2>&1 < /dev/null &"
+            echo "echo \$! > $(printf %q "$PIDF")"
+          } > "$STATE/start.sh"
+          chmod +x "$STATE/start.sh"
+
+          # Other settings than last time (port, server, folder): always start again.
+          CONF="$EYN_SERVER|$EYN_HOST|$EYN_PORT|$EYN_LISTING|$DIR|$CMD"
+          if [ "$EYN_RESTART" = "true" ] || ! running || [ "$(cat "$STATE/server.conf" 2>/dev/null || true)" != "$CONF" ]; then
+            stop_server
+            if listening; then
+              echo "::error::Port $EYN_PORT is already in use by another program. Choose another port in Website Maker, or stop that program."
+              exit 1
+            fi
+            "$STATE/start.sh"
+            echo "$CONF" > "$STATE/server.conf"
+            sleep 1
+            if ! running; then echo "::error::The web server stopped right away."; tail -n 30 "$LOG" || true; exit 1; fi
+            echo "Server started on $EYN_HOST:$EYN_PORT (process $(cat "$PIDF")). Log: $LOG"
+          else
+            echo "The server is already running (process $(cat "$PIDF")) and serves the new files right away."
+          fi
+
+          # Start again after a reboot: a line in the crontab of this user (no sudo needed).
+          if command -v crontab >/dev/null 2>&1; then
+            if [ "$EYN_BOOT" = "true" ]; then
+              { cron_without_tag; echo "@reboot /usr/bin/env bash $(printf %q "$STATE/start.sh") $TAG"; } | crontab -
+              echo "Starts again by itself after a reboot (crontab @reboot)."
+            elif crontab -l 2>/dev/null | grep -qF "$TAG"; then
+              cron_without_tag | crontab -
+            fi
+          elif [ "$EYN_BOOT" = "true" ]; then
+            echo "::warning::crontab was not found, so the server does not start by itself after a reboot."
+          fi
+
+      - name: Run your own command
+        if: env.EYN_AFTER != ''
+        shell: bash
+        run: |
+          set -euo pipefail
+          DIR="${EYN_DIR/#\~/$HOME}"
+          cd "${DIR%/}"
+          bash -c "$EYN_AFTER"
+
+      - name: Check the site
+        if: env.EYN_CHECK == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "$EYN_SERVER" != "none" ]; then URL="http://127.0.0.1:$EYN_PORT$EYN_CHECK_PATH"
+          elif [ -n "$EYN_URL" ]; then URL="${EYN_URL%/}$EYN_CHECK_PATH"
+          else echo "No web server and no address: nothing to check."; exit 0; fi
+          CODE=
+          for i in $(seq 1 15); do
+            CODE=$(curl -s -o /dev/null -w '%{http_code}' --max-time 3 "$URL" || true)
+            case "$CODE" in 2*|3*) echo "$URL answers ($CODE)"; exit 0 ;; esac
+            sleep 1
+          done
+          echo "::error::$URL does not answer (last status: ${CODE:-none})."
+          tail -n 30 "$HOME/.eyn-server/$EYN_ID/server.log" 2>/dev/null || true
+          exit 1
+
+      - name: Clear the Cloudflare cache
+        if: env.EYN_CF == 'true'
+        shell: bash
+        env:
+          CF_TOKEN: ${{ secrets.EYN_CF_TOKEN }}
+          CF_ZONE: ${{ secrets.EYN_CF_ZONE }}
+        run: |
+          set -euo pipefail
+          if [ -z "$CF_TOKEN" ] || [ -z "$CF_ZONE" ]; then
+            echo "::error::Add the repository secrets EYN_CF_TOKEN and EYN_CF_ZONE (Settings > Secrets and variables > Actions)."
+            exit 1
+          fi
+          HOST=$(printf '%s' "$EYN_URL" | sed -E 's#^[a-zA-Z]+://##; s#[/:].*$##')
+          if [ -n "$HOST" ]; then BODY="{\"hosts\":[\"$HOST\"]}"; else BODY='{"purge_everything":true}'; fi
+          RESPONSE=$(curl -s --max-time 30 -X POST "https://api.cloudflare.com/client/v4/zones/$CF_ZONE/purge_cache" \
+            -H "Authorization: Bearer $CF_TOKEN" -H "Content-Type: application/json" --data "$BODY")
+          case "$RESPONSE" in
+            *'"success":true'*) echo "Cloudflare cache cleared${HOST:+ for $HOST}." ;;
+            *) echo "::error::Clearing the Cloudflare cache failed: $RESPONSE"; exit 1 ;;
+          esac
