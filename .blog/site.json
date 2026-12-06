@@ -3,7 +3,7 @@
   "lang": "nl",
   "name": "Chiro Blanden",
   "desc": "Deze website bevat alle informatie over Chiro Blanden en haar activiteiten!",
-  "url": "https://chiroblanden.be",
+  "url": "https://klaasvm.github.io/chiro-blanden",
   "labels": {
     "blog": "Blog",
     "all": "Alle berichten",
@@ -37,5 +37,5 @@
     "style": "featured",
     "sort": "new"
   },
-  "at": "2026-12-06T10:17:59.068Z"
+  "at": "2026-12-06T10:29:56.836Z"
 }
