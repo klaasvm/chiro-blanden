@@ -1,12 +1,12 @@
-// eyn-blog-build 16
+// eyn-blog-build 17
 // Blog builder for a site made with Website Maker on everythingyouneed.dev.
 // Reads posts/*.json, .blog/config.json, .blog/site.json and .blog/template.html, and writes the post pages,
 // posts.json, feed.xml and the post lists inside the pages of the site. With a blog page chosen in Website Maker
 // (site.json: blog.page, e.g. news.html) the overview goes into that page and the posts into news/; otherwise
 // everything goes into blog/.
 // Runs in GitHub Actions (.github/workflows/eyn-blog.yml) with plain Node, without packages.
-// With --out <dir> it copies the site to <dir> first and builds there (GitHub Pages from Actions: nothing is committed).
-// Without it, it builds in the repo itself and the workflow commits the result (GitHub Pages from a branch).
+// Without --out it builds in the repo itself and the workflow commits the result.
+// With --out <dir> it copies the site to <dir> first and builds there (the upload for GitHub Pages from Actions).
 import fs from 'node:fs';
 import path from 'node:path';
 

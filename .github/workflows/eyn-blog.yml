@@ -1,7 +1,7 @@
 # Builds and publishes the site with its blog (blog editor of Website Maker on everythingyouneed.dev).
-# GitHub Pages runs from this workflow (Settings > Pages > Source: GitHub Actions), so it never commits to the repo.
-# Website Maker switches Pages to that source when it publishes the site. Until then (source "Deploy from a branch")
-# the workflow still works the old way and commits the built pages.
+# The built pages (posts, lists, feed) are always committed to the repo, so a copy of the repo (git pull on your
+# own server) has the whole site. GitHub Pages runs from this workflow (Settings > Pages > Source: GitHub Actions);
+# with the source "Deploy from a branch" GitHub publishes the commit itself.
 name: Blog
 on:
   push:
@@ -56,22 +56,28 @@ jobs:
       - name: Build the site and the blog
         env:
           SITE_URL: ${{ steps.mode.outputs.url }}
-        run: node .github/eyn-blog/build.mjs ${{ steps.mode.outputs.mode == 'workflow' && '--out _site' || '' }}
+        run: node .github/eyn-blog/build.mjs
+      # A failed push (someone pushed at the same moment) does not stop publishing: the next run commits again.
+      - name: Commit the built pages
+        continue-on-error: true
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then echo "Nothing to commit."; exit 0; fi
+          git commit -m "Blog: update pages [skip ci]"
+          for i in 1 2 3; do git pull --rebase -X theirs && git push && exit 0; sleep 5; done
+          exit 1
+      - name: Copy the site for GitHub Pages
+        if: steps.mode.outputs.mode == 'workflow'
+        env:
+          SITE_URL: ${{ steps.mode.outputs.url }}
+        run: node .github/eyn-blog/build.mjs --out _site
       - name: Upload the site
         if: steps.mode.outputs.mode == 'workflow'
         uses: actions/upload-pages-artifact@v3
         with:
           path: _site
-      - name: Commit the pages (only while Pages deploys from a branch)
-        if: steps.mode.outputs.mode != 'workflow'
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A
-          if git diff --cached --quiet; then echo "Nothing to publish."; exit 0; fi
-          git commit -m "Blog: update pages"
-          for i in 1 2 3; do git pull --rebase -X theirs && git push && exit 0; sleep 5; done
-          exit 1
       # Right after the upload GitHub sometimes does not list the site yet ("No artifacts named github-pages"):
       # wait until it does, and try publishing once more if it still fails.
       - name: Wait until GitHub sees the upload
