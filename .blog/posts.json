@@ -2,19 +2,6 @@
  "format": "eyn-blog-index/1",
  "posts": [
   {
-   "slug": "nieuwe-website",
-   "title": "Onze nieuwe website is online!",
-   "date": "2026-12-06T10:51:00.000Z",
-   "tz": "Europe/Brussels",
-   "url": "nieuws/nieuwe-website.html",
-   "cover": "nieuws/img/nieuwe-website/cover-01.webp",
-   "excerpt": "Chiro Blanden heeft een nieuwe website: frisser, overzichtelijker en handiger.",
-   "cats": [],
-   "tags": [],
-   "read": 0,
-   "author": "Klaas Van Mechelen"
-  },
-  {
    "slug": "sinterklaas-op-chiro-blanden-26",
    "title": "Sinterklaas komt naar de chiro!",
    "date": "2026-12-05T16:37:00.000Z",
@@ -25,6 +12,19 @@
    "cats": [
     "Activiteiten"
    ],
+   "tags": [],
+   "read": 0,
+   "author": "Klaas Van Mechelen"
+  },
+  {
+   "slug": "nieuwe-website",
+   "title": "Onze nieuwe website is online!",
+   "date": "2026-12-04T10:51:00.000Z",
+   "tz": "Europe/Brussels",
+   "url": "nieuws/nieuwe-website.html",
+   "cover": "nieuws/img/nieuwe-website/cover-01.webp",
+   "excerpt": "Chiro Blanden heeft een nieuwe website: frisser, overzichtelijker en handiger.",
+   "cats": [],
    "tags": [],
    "read": 0,
    "author": "Klaas Van Mechelen"
