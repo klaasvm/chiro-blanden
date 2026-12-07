@@ -1,0 +1,113 @@
+# Builds and publishes the site with its blog (blog editor of Website Maker on everythingyouneed.dev).
+# The built pages (posts, lists, feed) are always committed to the repo, so a copy of the repo (git pull on your
+# own server) has the whole site. GitHub Pages runs from this workflow (Settings > Pages > Source: GitHub Actions);
+# with the source "Deploy from a branch" GitHub publishes the commit itself.
+name: Blog
+on:
+  push:
+    # Writers, invites and imported repos (repos/, read by the site straight from GitHub) do not change the site:
+    # no build for those commits.
+    paths-ignore:
+      - '.blog/users/**'
+      - '.blog/invites/**'
+      - 'repos/**'
+  schedule:
+    # Every day, so scheduled posts appear on their date.
+    - cron: '17 5 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+  actions: read
+# A newer commit stops the run that is still busy: it builds everything again anyway.
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  build:
+    # Only the default branch (a push to another branch does not publish anything).
+    if: github.event_name != 'push' || github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    # Build and publish in one job: a second job would wait for another runner.
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      # Skip .webdesign/ (Website Maker's encrypted copy of the project, often 100 MB or more):
+      # the build does not need it, and only the files that are checked out are downloaded.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          filter: blob:none
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/.webdesign/
+      - id: mode
+        name: Check how GitHub Pages publishes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          info=$(gh api "repos/${{ github.repository }}/pages" 2>/dev/null || echo '{}')
+          mode=$(echo "$info" | jq -r '.build_type // "legacy"')
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
+          echo "url=$(echo "$info" | jq -r '.html_url // ""')" >> "$GITHUB_OUTPUT"
+          echo "GitHub Pages source: $mode"
+      # Node is already installed on the runner; build.mjs needs no packages.
+      - name: Build the site and the blog
+        env:
+          SITE_URL: ${{ steps.mode.outputs.url }}
+        run: node .github/eyn-blog/build.mjs
+      # A failed push (someone pushed at the same moment) does not stop publishing: the next run commits again.
+      - name: Commit the built pages
+        continue-on-error: true
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then echo "Nothing to commit."; exit 0; fi
+          git commit -m "Blog: update pages [skip ci]"
+          for i in 1 2 3; do git pull --rebase -X theirs && git push && exit 0; sleep 5; done
+          exit 1
+      # The site is already built above: copy it instead of building it a second time.
+      # Same folders as build.mjs --out leaves out (work folders, blog sources, Website Maker's copy).
+      - name: Copy the site for GitHub Pages
+        if: steps.mode.outputs.mode == 'workflow'
+        shell: bash
+        run: |
+          rm -rf _site && mkdir _site
+          for f in * .[!.]*; do
+            case "$f" in .git|.github|.blog|.webdesign|posts|node_modules|_site|'*'|'.[!.]*') continue ;; esac
+            cp -a "$f" _site/
+          done
+          echo "$(find _site -type f | wc -l | tr -d ' ') files ready"
+      - name: Upload the site
+        if: steps.mode.outputs.mode == 'workflow'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      # Right after the upload GitHub sometimes does not list the site yet ("No artifacts named github-pages"):
+      # wait until it does, and try publishing once more if it still fails.
+      - name: Wait until GitHub sees the upload
+        if: steps.mode.outputs.mode == 'workflow'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in $(seq 1 30); do
+            n=$(gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/artifacts?name=github-pages" --jq '.total_count' 2>/dev/null || echo 0)
+            if [ "${n:-0}" -gt 0 ]; then echo "Upload found."; exit 0; fi
+            sleep 2
+          done
+          echo "The upload is not listed yet; publishing anyway."
+      - id: deploy
+        name: Publish to GitHub Pages
+        if: steps.mode.outputs.mode == 'workflow'
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+      - name: Wait a moment before trying again
+        if: steps.mode.outputs.mode == 'workflow' && steps.deploy.outcome == 'failure'
+        run: sleep 15
+      - name: Publish to GitHub Pages (retry)
+        if: steps.mode.outputs.mode == 'workflow' && steps.deploy.outcome == 'failure'
+        uses: actions/deploy-pages@v4

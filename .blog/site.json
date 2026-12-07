@@ -1,0 +1,41 @@
+{
+  "format": "eyn-blog-site/1",
+  "lang": "nl",
+  "name": "Chiro Blanden",
+  "desc": "Deze website bevat alle informatie over Chiro Blanden en haar activiteiten!",
+  "url": "https://chiroblanden.be",
+  "labels": {
+    "blog": "Blog",
+    "all": "Alle berichten",
+    "none": "Nog geen berichten.",
+    "read": "{n} min lezen",
+    "by": "Door",
+    "newer": "Nieuwer",
+    "older": "Ouder",
+    "share": "Delen",
+    "cats": "Categorieën",
+    "tags": "Tags",
+    "rss": "RSS-feed",
+    "back": "Terug naar de blog",
+    "copy": "Link kopiëren",
+    "copied": "Link gekopieerd",
+    "mail": "E-mail",
+    "ig_btn": "Instagram-story",
+    "ig_note": "Link gekopieerd. Zet de foto in je Instagram-story en plak de link met de sticker Link. Op een computer: open Instagram op je gsm.",
+    "sample1": "Zo begin je aan je eerste project",
+    "sample2": "Vijf tips die echt het verschil maken",
+    "sample3": "Achter de schermen: zo werken we",
+    "sample_x": "Dit is een voorbeeld. Je echte berichten verschijnen hier zodra je ze publiceert in de blog-editor."
+  },
+  "color": "#c8102e",
+  "tz": "Europe/Brussels",
+  "style": "featured",
+  "sort": "new",
+  "blog": {
+    "page": "nieuws.html",
+    "dir": "nieuws",
+    "style": "featured",
+    "sort": "new"
+  },
+  "at": "2026-12-07T21:43:13.676Z"
+}

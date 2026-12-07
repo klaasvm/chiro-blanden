@@ -1,0 +1,56 @@
+# Publishes a scheduled version of the site (Website Maker on everythingyouneed.dev).
+# The new version waits on the branch eyn-scheduled. At the chosen time (UTC below, with a spare run an hour later)
+# this workflow puts it on the default branch and starts the build. Without that branch it stops right away,
+# so the rest of the year it does nothing. Website Maker writes this file again for every scheduled publication.
+name: Scheduled publication
+on:
+  schedule:
+    - cron: '35 14 7 12 *'
+    - cron: '35 15 7 12 *'
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+  actions: write
+concurrency:
+  group: eyn-schedule
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Publish the scheduled version when it is time
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          MAIN: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          if ! PLAN=$(gh api "repos/$REPO/contents/.webdesign/schedule.json?ref=eyn-scheduled" -H "Accept: application/vnd.github.raw+json" 2>/dev/null); then
+            echo "Nothing is scheduled."
+            exit 0
+          fi
+          AT=$(jq -r '.at' <<<"$PLAN")
+          if [ "$(date -u +%s)" -lt "$(date -u -d "$AT" +%s)" ]; then
+            echo "Scheduled for $AT, not yet."
+            exit 0
+          fi
+          NEW=$(gh api "repos/$REPO/git/ref/heads/eyn-scheduled" --jq .object.sha)
+          # Fast-forward when nothing else changed in the meantime; otherwise merge (blog posts made in between stay).
+          if ! gh api -X PATCH "repos/$REPO/git/refs/heads/$MAIN" -f sha="$NEW" -F force=false >/dev/null 2>&1; then
+            if ! gh api -X POST "repos/$REPO/merges" -f base="$MAIN" -f head="$NEW" -f commit_message="Scheduled publication from Website Maker" >/dev/null; then
+              echo "::error::The scheduled version could not be merged: the site changed in the same files. Publish again in Website Maker."
+              exit 1
+            fi
+          fi
+          gh api -X DELETE "repos/$REPO/git/refs/heads/eyn-scheduled"
+          # A change made with this workflow's token does not start other workflows or a Pages build by itself.
+          for WF in $(jq -r '.dispatch[]?' <<<"$PLAN"); do
+            gh workflow run "$WF" --repo "$REPO" --ref "$MAIN" || echo "::warning::Could not start $WF."
+          done
+          if [ "$(jq -r '.pagesBuild' <<<"$PLAN")" = "true" ]; then
+            gh api -X POST "repos/$REPO/pages/builds" >/dev/null || echo "::warning::Could not start the GitHub Pages build."
+          fi
+          echo "Published the version scheduled for $AT."
+    
