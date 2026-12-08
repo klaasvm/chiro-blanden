@@ -1,5 +1,27 @@
 {
   "format": "eyn-repos/1",
   "note": "Repos imported with Website Maker (everythingyouneed.dev). Their files are in repos/<name>/.",
-  "repos": []
+  "repos": [
+    {
+      "name": "chiro-blanden-data-api",
+      "source": "klaasvm/chiro-blanden-data-api",
+      "branch": "main",
+      "commit": "5c01efe0c0f0d3c3150fe2d13fb6f31c3f2a644d",
+      "at": "2026-12-08T10:51:04.032Z",
+      "workflows": [
+        {
+          "file": "main.yml",
+          "wrapper": "repo-chiro-blanden-data-api-main.yml",
+          "name": "Fetch Google Calendars"
+        }
+      ],
+      "secrets": [
+        "GOOGLE_CALENDAR_ID_PLANNING",
+        "GOOGLE_CALENDAR_ID_VERHUUR",
+        "GOOGLE_CLIENT_ID",
+        "GOOGLE_CLIENT_SECRET",
+        "GOOGLE_REFRESH_TOKEN"
+      ]
+    }
+  ]
 }
