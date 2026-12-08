@@ -34,8 +34,9 @@ jobs:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
-      # Skip .webdesign/ (Website Maker's encrypted copy of the project, often 100 MB or more):
-      # the build does not need it, and only the files that are checked out are downloaded.
+      # Skip .webdesign/ (Website Maker's encrypted copy of the project, often 100 MB or more) and repos/
+      # (imported repos, they never go on the site): the build does not need them, and only the files that are
+      # checked out are downloaded.
       - uses: actions/checkout@v4
         with:
           fetch-depth: 1
@@ -44,6 +45,7 @@ jobs:
           sparse-checkout: |
             /*
             !/.webdesign/
+            !/repos/
       - id: mode
         name: Check how GitHub Pages publishes
         env:
@@ -78,7 +80,7 @@ jobs:
         run: |
           rm -rf _site && mkdir _site
           for f in * .[!.]*; do
-            case "$f" in .git|.github|.blog|.webdesign|posts|node_modules|_site|'*'|'.[!.]*') continue ;; esac
+            case "$f" in .git|.github|.blog|.webdesign|repos|posts|node_modules|_site|'*'|'.[!.]*') continue ;; esac
             cp -a "$f" _site/
           done
           echo "$(find _site -type f | wc -l | tr -d ' ') files ready"

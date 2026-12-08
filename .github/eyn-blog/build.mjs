@@ -1,4 +1,4 @@
-// eyn-blog-build 18
+// eyn-blog-build 19
 // Blog builder for a site made with Website Maker on everythingyouneed.dev.
 // Reads posts/*.json, .blog/config.json, .blog/site.json and .blog/template.html, and writes the post pages,
 // posts.json, feed.xml and the post lists inside the pages of the site. With a blog page chosen in Website Maker
@@ -13,8 +13,8 @@ import path from 'node:path';
 const outAt = process.argv.indexOf('--out');
 const OUT = outAt > 0 ? process.argv[outAt + 1] : '';
 if (OUT) {
-  // Werkmappen, de bronbestanden van de blog en de versleutelde kopie van Website Maker horen niet op de site.
-  const skip = new Set(['.git', '.github', '.blog', '.webdesign', 'posts', 'node_modules', OUT]);
+  // Werkmappen, de bronbestanden van de blog, geïmporteerde repo's en de versleutelde kopie van Website Maker horen niet op de site.
+  const skip = new Set(['.git', '.github', '.blog', '.webdesign', 'repos', 'posts', 'node_modules', OUT]);
   fs.rmSync(OUT, { recursive: true, force: true });
   fs.mkdirSync(OUT, { recursive: true });
   for (const f of fs.readdirSync('.')) if (!skip.has(f)) fs.cpSync(f, path.join(OUT, f), { recursive: true });
