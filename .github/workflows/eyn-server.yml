@@ -39,7 +39,7 @@ jobs:
       EYN_CF: "false"
       EYN_CHAIN: "true"
     steps:
-      # Skip .webdesign/ (Website Maker's encrypted copy of the project): the server does not need it.
+      # Skip .webdesign/ (Website Maker's encrypted copy of the project) and repos/ (imported repos, never part of the site).
       - uses: actions/checkout@v4
         with:
           fetch-depth: 1
@@ -48,6 +48,7 @@ jobs:
           sparse-checkout: |
             /*
             !/.webdesign/
+            !/repos/
           ref: ${{ github.event.repository.default_branch }}
       - name: Build the site
         shell: bash
@@ -59,7 +60,7 @@ jobs:
             echo "Using the site that the Blog workflow built on GitHub"
             mkdir _site
             for f in * .[!.]*; do
-              case "$f" in .git|.github|.blog|.webdesign|posts|node_modules|_site|'*'|'.[!.]*') continue ;; esac
+              case "$f" in .git|.github|.blog|.webdesign|repos|posts|node_modules|_site|'*'|'.[!.]*') continue ;; esac
               cp -a "$f" _site/
             done
           elif [ -f .github/eyn-blog/build.mjs ] && command -v node >/dev/null 2>&1; then
@@ -71,10 +72,12 @@ jobs:
             fi
             mkdir _site
             for f in * .[!.]*; do
-              case "$f" in .git|.github|.webdesign|_site|'*'|'.[!.]*') continue ;; esac
+              case "$f" in .git|.github|.webdesign|repos|_site|'*'|'.[!.]*') continue ;; esac
               cp -a "$f" _site/
             done
           fi
+          # Never on the server, whatever made them: imported repos and Website Maker's own folders.
+          rm -rf _site/repos _site/.webdesign _site/.github _site/.git
           echo "$(find _site -type f | wc -l | tr -d ' ') files ready"
 
       - name: Copy the site to the server folder
@@ -108,6 +111,13 @@ jobs:
           else
             if [ "$EYN_COPY" = "mirror" ]; then find "$DIR" -mindepth 1 -delete; fi
             cp -a _site/. "$DIR/"
+          fi
+          # Earlier versions of this workflow copied repos/ too. With 'Only add and overwrite' that stays behind, so remove it,
+          # but only in a folder that this workflow filled.
+          if [ "$(cat "$STATE/folder" 2>/dev/null || true)" = "$DIR" ]; then
+            for old in repos .webdesign; do
+              if [ -e "$DIR/$old" ]; then rm -rf -- "${DIR:?}/$old"; echo "Removed $old/ from $DIR (never part of the site)"; fi
+            done
           fi
           echo "$DIR" > "$STATE/folder"
           echo "Site copied to $DIR"
