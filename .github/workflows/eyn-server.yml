@@ -17,7 +17,7 @@ concurrency:
 jobs:
   deploy:
     # Only the default branch (a push to another branch does not publish anything).
-    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion != 'cancelled' && github.event.workflow_run.head_branch == github.event.repository.default_branch)
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion != 'cancelled' && github.event.workflow_run.head_branch == github.event.repository.default_branch && contains(github.event.workflow_run.head_commit.message, '[eyn-server]'))
     runs-on: [self-hosted, 'eyn-chiro-blanden']
     timeout-minutes: 15
     env:
@@ -161,6 +161,11 @@ jobs:
           host, port, root, listing = sys.argv[1], int(sys.argv[2]), sys.argv[3], sys.argv[4] == "true"
 
           class Handler(hs.SimpleHTTPRequestHandler):
+              # The site is public: Website Maker (another domain) may read posts.json and search.json.
+              def end_headers(self):
+                  self.send_header("Access-Control-Allow-Origin", "*")
+                  super().end_headers()
+
               def translate_path(self, path):
                   full = super().translate_path(path)
                   if not os.path.exists(full) and os.path.isfile(full.rstrip("/") + ".html"):
@@ -220,7 +225,8 @@ jobs:
           chmod +x "$STATE/start.sh"
 
           # Other settings than last time (port, server, folder): always start again.
-          CONF="$EYN_SERVER|$EYN_HOST|$EYN_PORT|$EYN_LISTING|$DIR|$CMD"
+          # A new version of server.py also starts the server again.
+          CONF="$EYN_SERVER|$EYN_HOST|$EYN_PORT|$EYN_LISTING|$DIR|$CMD|$(cksum < "$STATE/server.py")"
           if [ "$EYN_RESTART" = "true" ] || ! running || [ "$(cat "$STATE/server.conf" 2>/dev/null || true)" != "$CONF" ]; then
             stop_server
             if listening; then
