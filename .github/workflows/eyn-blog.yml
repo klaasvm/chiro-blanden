@@ -60,6 +60,8 @@ jobs:
       - name: Build the site and the blog
         env:
           SITE_URL: ${{ steps.mode.outputs.url }}
+          # Drafts and scheduled posts are encrypted. This key opens them, so a scheduled post appears on its date.
+          EYN_BLOG_KEY: ${{ secrets.EYN_BLOG_KEY }}
         run: node .github/eyn-blog/build.mjs
       # A failed push (someone pushed at the same moment) does not stop publishing: the next run commits again.
       - name: Commit the built pages

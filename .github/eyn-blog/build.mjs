@@ -1,4 +1,4 @@
-// eyn-blog-build 19
+// eyn-blog-build 20
 // Blog builder for a site made with Website Maker on everythingyouneed.dev.
 // Reads posts/*.json, .blog/config.json, .blog/site.json and .blog/template.html, and writes the post pages,
 // posts.json, feed.xml and the post lists inside the pages of the site. With a blog page chosen in Website Maker
@@ -7,6 +7,7 @@
 // Runs in GitHub Actions (.github/workflows/eyn-blog.yml) with plain Node, without packages.
 // Without --out it builds in the repo itself and the workflow commits the result.
 // With --out <dir> it copies the site to <dir> first and builds there (the upload for GitHub Pages from Actions).
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -31,6 +32,17 @@ const slugify = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').
 // Tekst zonder tags: blokken worden een spatie, opmaak in een zin (strong, a, …) verdwijnt gewoon.
 const plain = (h) => String(h || '').replace(/<\/(p|h\d|li|div|blockquote|figcaption|pre|td|th)>|<br\s*\/?>/gi, ' ').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, ' ').trim();
 
+// A draft or scheduled post: AES-256-GCM with the key of the blog (secret EYN_BLOG_KEY). Without the key it is skipped.
+let shut = 0;
+const open = (p) => {
+  if (!p || p.format !== 'eyn-blog-sealed/1') return p;
+  try {
+    const raw = Buffer.from(p.data, 'base64'), d = crypto.createDecipheriv('aes-256-gcm', Buffer.from(process.env.EYN_BLOG_KEY || '', 'base64'), Buffer.from(p.iv, 'base64'));
+    d.setAAD(Buffer.from('eyn-blog-post/1'));
+    d.setAuthTag(raw.subarray(-16));
+    return JSON.parse(Buffer.concat([d.update(raw.subarray(0, -16)), d.final()]).toString('utf8'));
+  } catch { shut++; return null; }
+};
 const cfg = Object.assign({ title: '', desc: '', rss: true, cats: true, tags: true, read: true, author: true, share: true, schedule: true }, json('.blog/config.json', {}));
 const site = json('.blog/site.json', {});
 const L = Object.assign({ blog: 'Blog', all: 'All posts', none: 'No posts yet.', read: '{n} min read', by: 'By', newer: 'Newer', older: 'Older', share: 'Share', cats: 'Categories', tags: 'Tags', rss: 'RSS feed', back: 'Back to the blog', copy: 'Copy link', copied: 'Link copied', mail: 'E-mail', ig_btn: 'Instagram story', ig_note: 'Link copied. Share the photo to your Instagram story and paste the link with the Link sticker. On a computer: open Instagram on your phone.' }, site.labels || {});
@@ -57,7 +69,10 @@ if (!tpl.includes('<!--EYN-BLOG-->')) {
 const tzOk = (z) => { try { return !!z && !!new Intl.DateTimeFormat('en', { timeZone: z }); } catch { return false; } };
 const siteTz = [cfg.tz, site.tz].find(tzOk) || '';
 const now = Date.now();
-const all = (fs.existsSync('posts') ? fs.readdirSync('posts') : []).filter((f) => f.endsWith('.json')).map((f) => json('posts/' + f, null)).filter((p) => p && p.slug && p.title);
+const all = (fs.existsSync('posts') ? fs.readdirSync('posts') : []).filter((f) => f.endsWith('.json')).map((f) => open(json('posts/' + f, null))).filter((p) => p && p.slug && p.title);
+// The photos of a scheduled post are inside it, and only become files when the post goes online.
+for (const p of all) if (p.files && !p.draft && (!cfg.schedule || !p.date || new Date(p.date).getTime() <= Date.now()))
+  for (const [f, data] of Object.entries(p.files)) if (/^[a-z0-9-]+\/img\/[a-z0-9-]+\/[a-z0-9.-]+$/.test(f) && !f.includes('..') && !fs.existsSync(f)) { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, Buffer.from(data, 'base64')); changed.push(f); }
 const posts = all
   .filter((p) => !p.draft && (!cfg.schedule || !p.date || new Date(p.date).getTime() <= now))
   .map((p) => {
@@ -411,5 +426,5 @@ write(DIR + '/search.json', search);
 if (!OUT) write('.blog/posts.json', index);
 if (OUT) for (const f of ['.blog', 'posts']) fs.rmSync(f, { recursive: true, force: true });
 
-console.log(posts.length + ' post(s) published, ' + (all.length - posts.length) + ' draft(s) or scheduled.');
+console.log(posts.length + ' post(s) published, ' + (all.length - posts.length) + ' draft(s) or scheduled.' + (shut ? ' ' + shut + ' locked: open the blog editor to set the key.' : ''));
 console.log(changed.length ? changed.map((f) => '  ' + f).join('\n') : 'Nothing changed.');
