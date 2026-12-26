@@ -2,6 +2,19 @@
  "format": "eyn-blog-index/1",
  "posts": [
   {
+   "slug": "vrolijke-feesten-en-een-fijn-nieuw-jaar",
+   "title": "Vrolijke feesten en een fijn nieuw jaar!",
+   "date": "2026-12-26T16:25:00.000Z",
+   "tz": "Europe/Brussels",
+   "url": "nieuws/vrolijke-feesten-en-een-fijn-nieuw-jaar.html",
+   "cover": "nieuws/img/vrolijke-feesten-en-een-fijn-nieuw-jaar/cover-01.webp",
+   "excerpt": "Vanwege de leidingsploeg van Chiro Blanden!We zien elkaar terug op 10 januari 2027!",
+   "cats": [],
+   "tags": [],
+   "read": 0,
+   "author": "Gregory Vancraesbeek"
+  },
+  {
    "slug": "sinterklaas-op-chiro-blanden-26",
    "title": "Sinterklaas komt naar de chiro!",
    "date": "2026-12-05T16:37:00.000Z",
